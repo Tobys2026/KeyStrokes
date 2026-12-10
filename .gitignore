@@ -14,3 +14,7 @@ publish/
 # OS
 Thumbs.db
 Desktop.ini
+
+# Local tool settings
+.claude/
+*.log

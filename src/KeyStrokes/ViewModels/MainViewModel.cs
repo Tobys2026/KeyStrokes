@@ -169,8 +169,16 @@ public sealed class MainViewModel : ObservableObject
 
         if (result != MessageBoxResult.Yes) return;
 
-        await _tracking.ClearAllDataAsync();
-        foreach (var p in Pages) p.Refresh();
+        try
+        {
+            await _tracking.ClearAllDataAsync();
+            foreach (var p in Pages) p.Refresh();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not clear data: {ex.Message}", "Clear all data",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private async void ExportCsv(object? _)
