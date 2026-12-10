@@ -1,8 +1,16 @@
 # KeyStrokes
 
+[![build](https://github.com/Tobys2026/KeyStrokes/actions/workflows/build.yml/badge.svg)](https://github.com/Tobys2026/KeyStrokes/actions/workflows/build.yml)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+![Platform](https://img.shields.io/badge/platform-Windows-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 A native, local-first keystroke telemetry and productivity tracker for Windows 11 — built with **WPF on .NET 10** and a low-level Win32 keyboard hook. It counts *how much* and *how fast* you type (per-key frequencies, KPM, daily trends) without ever recording *what* you type.
 
 > **Privacy by design.** KeyStrokes stores only aggregate counts — never the order keys were pressed — so typed content (passwords, messages) cannot be reconstructed from its data. It makes **zero network calls**, and it automatically pauses when a password manager or sign-in window is focused.
+
+<!-- TODO: add screenshots, e.g. docs/dashboard.png and docs/heatmap.png -->
+<!-- ![Dashboard](docs/dashboard.png) -->
 
 ---
 
@@ -11,6 +19,7 @@ A native, local-first keystroke telemetry and productivity tracker for Windows 1
 | Module | What it does |
 | --- | --- |
 | **Live dashboard** | Animated odometer counters (lifetime / session / today), a live KPM speedometer gauge with an eased needle, top-5 keys, and session stats. |
+| **Mouse metrics** | Click counts per button, scroll-wheel ticks and total distance travelled by the pointer and wheel. Only counts and distances are stored, never positions or paths. |
 | **Master toggle** | A prominent switch. When off, the keyboard hook is **fully removed** — zero capture, zero CPU. |
 | **Breakdown** | A searchable, sortable grid of every key with exact counts, category, and share of total (scope: all-time / today / session). |
 | **Heatmap** | A stylized virtual keyboard whose keys glow from cold blue → hot neon pink by usage frequency. |
@@ -52,26 +61,32 @@ No NuGet packages and no Windows App SDK workload are required.
 ## Build & run
 
 ```powershell
-dotnet run --project KeyStrokes.csproj -c Release
+dotnet run --project src/KeyStrokes -c Release
 ```
 
 or build an executable:
 
 ```powershell
-dotnet build -c Release
-# -> bin/Release/net10.0-windows/KeyStrokes.exe
+dotnet build src/KeyStrokes -c Release
+# -> src/KeyStrokes/bin/Release/net10.0-windows/KeyStrokes.exe
 ```
 
 A self-contained single file:
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained true `
+dotnet publish src/KeyStrokes -c Release -r win-x64 --self-contained true `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
 ## Where data lives
 
 `%APPDATA%\KeyStrokes\data.json` (with `data.json.bak`). Delete it to reset all statistics.
+
+## Known limitations
+
+- Privacy exclusions are re-evaluated when the **focused window changes**. If a browser tab navigates to a sign-in page without the window losing focus, capture is not paused automatically. Because only aggregate counts are stored this does not expose typed content, but it can add those key presses to your totals.
+- Windows only (Win32 low-level hooks).
+- No automated tests yet.
 
 ## Packaging & signing (optional next step)
 
@@ -82,6 +97,10 @@ The project is structured for clean MSIX packaging. To distribute warning-free:
 3. Sign with `signtool` using a code-signing certificate.
 
 Because the app is dual-use (it functions like a keylogger), signing and a no-network manifest are what let it deploy without SmartScreen/AV friction.
+
+## License
+
+[MIT](LICENSE)
 
 ## A note on responsible use
 
