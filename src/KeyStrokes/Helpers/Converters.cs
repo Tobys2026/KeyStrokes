@@ -64,16 +64,16 @@ public sealed class FractionToWidthConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => Binding.DoNothing;
 }
 
-/// <summary>Fraction (0..1) → pixel height for vertical trend bars (ConverterParameter = max height).</summary>
-public sealed class FractionToHeightConverter : IValueConverter
+/// <summary>
+/// Fraction (0..1) → star row height, so trend bars size themselves to whatever room
+/// the chart has. Pass "Rest" as parameter for the empty space above the bar.
+/// </summary>
+public sealed class FractionToStarConverter : IValueConverter
 {
     public object Convert(object value, Type t, object p, CultureInfo c)
     {
-        double frac = value is double d ? d : 0;
-        double max = 160;
-        if (p is string s && double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var m))
-            max = m;
-        return Math.Max(2, frac * max);
+        double frac = value is double d ? Math.Clamp(d, 0, 1) : 0;
+        return new GridLength(p as string == "Rest" ? 1 - frac : frac, GridUnitType.Star);
     }
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => Binding.DoNothing;
 }

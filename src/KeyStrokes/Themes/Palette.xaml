@@ -17,7 +17,8 @@
     <Color x:Key="CyanColor">#22D3EE</Color>
     <Color x:Key="TextPrimaryColor">#F4F6FC</Color>
     <Color x:Key="TextSecondaryColor">#9AA3B8</Color>
-    <Color x:Key="TextMutedColor">#626B80</Color>
+    <!-- Same hue as the original #626B80, lightened to reach 4.5:1 on every surface. -->
+    <Color x:Key="TextMutedColor">#838BA0</Color>
 
     <SolidColorBrush x:Key="BgBaseBrush" Color="{StaticResource BgBaseColor}"/>
 
@@ -55,6 +56,16 @@
     <LinearGradientBrush x:Key="AccentGradientHBrush" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#6366F1" Offset="0"/>
         <GradientStop Color="#A838E0" Offset="0.55"/>
+        <GradientStop Color="#FF3D9A" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- History bars -->
+    <LinearGradientBrush x:Key="BarBrush" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Color="#4F46E5" Offset="0"/>
+        <GradientStop Color="#7C6CF0" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BarPeakBrush" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Color="#A838E0" Offset="0"/>
         <GradientStop Color="#FF3D9A" Offset="1"/>
     </LinearGradientBrush>
 

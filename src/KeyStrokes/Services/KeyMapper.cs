@@ -244,5 +244,6 @@ public static class KeyMapper
         [0xB1] = "Previous Track",
         [0xB2] = "Stop Media",
         [0xB3] = "Play/Pause",
+        [0xE7] = "Unicode Input", // VK_PACKET: software-typed text, only seen when injected input is counted
     };
 }

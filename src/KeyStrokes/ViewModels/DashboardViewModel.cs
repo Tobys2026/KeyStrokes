@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using KeyStrokes.Helpers;
 using KeyStrokes.Models;
 using KeyStrokes.Services;
 
@@ -6,14 +7,24 @@ namespace KeyStrokes.ViewModels;
 
 public sealed class DashboardViewModel : PageViewModel
 {
-    public DashboardViewModel(TrackingService tracking) : base(tracking) { }
+    private static readonly int[] MouseButtons = { 0x01, 0x02, 0x04, 0x05, 0x06 };
 
-    public override string Title => "Dashboard";
+    private int _refreshes;
+
+    public DashboardViewModel(TrackingService tracking, HeatmapViewModel heatmap) : base(tracking) => Heatmap = heatmap;
+
+    /// <summary>The keyboard heatmap shown in the middle of this page.</summary>
+    public HeatmapViewModel Heatmap { get; }
+
+    public override string Title => "Overview";
     public override string Subtitle => "Your typing, live.";
     public override string Glyph => "\uE80F";
 
     private long _lifetimeTotal;
     public long LifetimeTotal { get => _lifetimeTotal; set => SetProperty(ref _lifetimeTotal, value); }
+
+    private string _sinceText = string.Empty;
+    public string SinceText { get => _sinceText; set => SetProperty(ref _sinceText, value); }
 
     private long _sessionTotal;
     public long SessionTotal { get => _sessionTotal; set => SetProperty(ref _sessionTotal, value); }
@@ -36,26 +47,42 @@ public sealed class DashboardViewModel : PageViewModel
     private string _wpm = "0";
     public string Wpm { get => _wpm; set => SetProperty(ref _wpm, value); }
 
-    private string _favoriteKey = "—";
-    public string FavoriteKey { get => _favoriteKey; set => SetProperty(ref _favoriteKey, value); }
+    private long _sessionWords;
+    public long SessionWords { get => _sessionWords; set => SetProperty(ref _sessionWords, value); }
 
-    private int _distinctKeys;
-    public int DistinctKeys { get => _distinctKeys; set => SetProperty(ref _distinctKeys, value); }
+    private int _sessionDistinctKeys;
+    public int SessionDistinctKeys { get => _sessionDistinctKeys; set => SetProperty(ref _sessionDistinctKeys, value); }
 
     private long _sessionMouseClicks;
     public long SessionMouseClicks { get => _sessionMouseClicks; set => SetProperty(ref _sessionMouseClicks, value); }
 
-    private double _sessionMouseDistance;
-    public double SessionMouseDistance { get => _sessionMouseDistance; set => SetProperty(ref _sessionMouseDistance, value); }
+    private string _mouseTravel = string.Empty;
+    public string MouseTravel { get => _mouseTravel; set => SetProperty(ref _mouseTravel, value); }
 
-    private double _sessionScrollDistance;
-    public double SessionScrollDistance { get => _sessionScrollDistance; set => SetProperty(ref _sessionScrollDistance, value); }
+    private string _mouseTravelTip = string.Empty;
+    public string MouseTravelTip { get => _mouseTravelTip; set => SetProperty(ref _mouseTravelTip, value); }
+
+    private string _scrollText = string.Empty;
+    public string ScrollText { get => _scrollText; set => SetProperty(ref _scrollText, value); }
+
+    private bool _hasNoKeys = true;
+    public bool HasNoKeys { get => _hasNoKeys; set => SetProperty(ref _hasNoKeys, value); }
 
     public ObservableCollection<KeyStat> TopKeys { get; } = new();
 
+    public override void OnActivated()
+    {
+        _refreshes = 0;
+        Refresh();
+    }
+
     public override void Refresh()
     {
+        // The heatmap changes slowly, so it is redrawn a quarter as often.
+        if (_refreshes++ % 4 == 0) Heatmap.Refresh();
+
         LifetimeTotal = Tracking.LifetimeTotal;
+        SinceText = $"since {Tracking.InstalledUtc.ToLocalTime():d MMMM yyyy}";
         SessionTotal = Tracking.SessionTotal;
         KeysToday = Tracking.KeysToday;
 
@@ -72,33 +99,29 @@ public sealed class DashboardViewModel : PageViewModel
             ? $"{(int)span.TotalHours}h {span.Minutes}m"
             : $"{span.Minutes}m {span.Seconds}s";
 
-        var sessionCounts = Tracking.GetCounts(TrackingService.Scope.Session);
-        long clicks = 0;
-        if (sessionCounts.TryGetValue(0x01, out var lc)) clicks += lc;
-        if (sessionCounts.TryGetValue(0x02, out var rc)) clicks += rc;
-        if (sessionCounts.TryGetValue(0x04, out var mc)) clicks += mc;
-        if (sessionCounts.TryGetValue(0x05, out var xc1)) clicks += xc1;
-        if (sessionCounts.TryGetValue(0x06, out var xc2)) clicks += xc2;
-        SessionMouseClicks = clicks;
+        SessionWords = Tracking.SessionKeyPresses / 5;
 
-        SessionMouseDistance = Tracking.SessionMouseDistance;
-        SessionScrollDistance = Tracking.SessionScrollDistance;
+        var sessionCounts = Tracking.GetCounts(TrackingService.Scope.Session);
+        SessionMouseClicks = MouseButtons.Sum(vk => sessionCounts.TryGetValue(vk, out var n) ? n : 0);
+        SessionDistinctKeys = sessionCounts.Keys.Count(InputCodes.IsKeyboard);
+
+        double travel = Tracking.SessionMouseDistance;
+        MouseTravel = DistanceText.Travel(travel);
+        MouseTravelTip = DistanceText.TravelExplanation(travel);
+        ScrollText = DistanceText.Scroll(Tracking.SessionScrollDistance);
 
         RefreshTopKeys();
     }
 
     private void RefreshTopKeys()
     {
-        var counts = Tracking.GetCounts(TrackingService.Scope.AllTime);
-        DistinctKeys = counts.Count;
+        var keys = Tracking.GetCounts(TrackingService.Scope.AllTime)
+            .Where(kv => InputCodes.IsKeyboard(kv.Key))
+            .ToList();
+        long total = keys.Sum(kv => kv.Value);
+        var top = keys.OrderByDescending(kv => kv.Value).Take(5).ToList();
 
-        long total = 0;
-        foreach (var v in counts.Values) total += v;
-
-        var top = counts.OrderByDescending(kv => kv.Value).Take(10).ToList();
-        FavoriteKey = top.Count > 0 ? KeyMapper.FriendlyName(top[0].Key) : "—";
-
-        // Rebuild the small (max 5) list in place.
+        // Update the small list in place.
         for (int i = 0; i < top.Count; i++)
         {
             long count = top[i].Value;
@@ -119,5 +142,6 @@ public sealed class DashboardViewModel : PageViewModel
             }
         }
         while (TopKeys.Count > top.Count) TopKeys.RemoveAt(TopKeys.Count - 1);
+        HasNoKeys = TopKeys.Count == 0;
     }
 }

@@ -61,6 +61,17 @@
         <Setter Property="FontSize" Value="12"/>
     </Style>
 
+    <!-- =========================== Focus ring ============================ -->
+    <Style x:Key="FocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-3" RadiusX="12" RadiusY="12" Stroke="#C7C9FF" StrokeThickness="2"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ============================== Cards ============================== -->
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource CardBrush}"/>
@@ -68,7 +79,6 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="18"/>
         <Setter Property="Padding" Value="22"/>
-        <Setter Property="Effect" Value="{StaticResource CardShadow}"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>
 
@@ -85,15 +95,15 @@
         <Setter Property="Width" Value="56"/>
         <Setter Property="Height" Value="30"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Grid>
+                    <Grid Background="Transparent">
                         <Border x:Name="Track" CornerRadius="15" Background="#26FFFFFF"
                                 BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"/>
                         <Border x:Name="OnTrack" CornerRadius="15" Opacity="0"
-                                Background="{StaticResource AccentGradientHBrush}"/>
+                                Background="{DynamicResource AccentGradientHBrush}"/>
                         <Ellipse x:Name="Thumb" Width="22" Height="22" Fill="White"
                                  HorizontalAlignment="Left" Margin="4,0,0,0">
                             <Ellipse.RenderTransform>
@@ -138,8 +148,36 @@
     </Style>
 
     <!-- ============================ Nav button ========================== -->
+    <!-- Page tab in the top bar -->
+    <Style x:Key="TabButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Margin" Value="3,0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="10" Background="Transparent" Padding="16,8">
+                        <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontFamily="{StaticResource AppFont}"
+                                   FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#14FFFFFF"/>
+                            <Setter TargetName="Label" Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#336366F1"/>
+                            <Setter TargetName="Label" Property="Foreground" Value="#FFFFFF"/>
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="NavButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="HorizontalContentAlignment" Value="Left"/>
         <Setter Property="Margin" Value="10,3"/>
         <Setter Property="Template">
@@ -153,7 +191,7 @@
                             </Grid.ColumnDefinitions>
                             <Border x:Name="Accent" Grid.Column="0" Width="3" Height="18" CornerRadius="2"
                                     HorizontalAlignment="Left" Margin="-4,0,10,0" Opacity="0"
-                                    Background="{StaticResource AccentGradientBrush}"/>
+                                    Background="{DynamicResource AccentGradientBrush}"/>
                             <TextBlock x:Name="Glyph" Grid.Column="0" Margin="8,0,14,0" FontFamily="{StaticResource IconFont}"
                                        FontSize="16" VerticalAlignment="Center"
                                        Foreground="{StaticResource TextSecondaryBrush}"
@@ -186,6 +224,7 @@
     <!-- ============================= Buttons ============================= -->
     <Style x:Key="PrimaryButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
         <Setter Property="FontSize" Value="13"/>
@@ -195,7 +234,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="10" Background="{StaticResource AccentGradientHBrush}" Padding="{TemplateBinding Padding}">
+                    <Border x:Name="Bd" CornerRadius="10" Background="{DynamicResource AccentGradientHBrush}" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -220,6 +259,7 @@
 
     <Style x:Key="GhostButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
         <Setter Property="FontSize" Value="13"/>
@@ -269,6 +309,8 @@
 
     <!-- Window caption buttons -->
     <Style x:Key="CaptionButton" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
         <Setter Property="Width" Value="46"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
@@ -278,7 +320,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="0,0,0,8">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -296,7 +338,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="0,0,0,8">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -319,19 +361,20 @@
         <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="12,9"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
                     <Border x:Name="Bd" CornerRadius="10" Background="{StaticResource CardInnerBrush}"
                             BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1">
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource StrokeStrongBrush}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource StrokeAccentBrush}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -367,6 +410,7 @@
     </Style>
 
     <Style x:Key="ScopeCombo" TargetType="ComboBox">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
@@ -405,7 +449,7 @@
                                 </ControlTemplate>
                             </ToggleButton.Template>
                         </ToggleButton>
-                        <Popup x:Name="Popup" AllowsTransparency="True" Placement="Bottom" Focusable="False"
+                        <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" Focusable="False"
                                IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
                             <Border Margin="0,6,0,10" CornerRadius="10" Background="#F51B2334"
                                     BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" Padding="4"
@@ -580,9 +624,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="DataGridCell">
-                    <Border Background="Transparent" Padding="{TemplateBinding Padding}" VerticalAlignment="Center">
+                    <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}" VerticalAlignment="Center">
                         <ContentPresenter VerticalAlignment="Center"/>
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#C7C9FF"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

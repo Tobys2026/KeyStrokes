@@ -4,9 +4,10 @@ namespace KeyStrokes.Interop;
 
 /// <summary>
 /// Raw Win32 P/Invoke surface. Kept deliberately small and auditable: the only
-/// system capabilities this app uses are (1) a low-level keyboard hook to count
-/// keystrokes, (2) foreground-window inspection for privacy exclusions, and
-/// (3) DWM calls for the Mica window backdrop. Nothing here touches the network,
+/// system capabilities this app uses are (1) low-level keyboard and mouse hooks to
+/// count input, (2) foreground-window inspection for privacy exclusions,
+/// (3) the time of the last input, to notice when Windows has dropped a hook, and
+/// (4) DWM calls for the Mica window backdrop. Nothing here touches the network,
 /// the file system, or any input *injection* API.
 /// </summary>
 internal static class NativeMethods
@@ -20,6 +21,11 @@ internal static class NativeMethods
     public const int WM_SYSKEYDOWN = 0x0104;
     public const int WM_SYSKEYUP = 0x0105;
     public const int WM_QUIT = 0x0012;
+    public const uint WM_TIMER = 0x0113;
+    public const uint WM_APP = 0x8000;
+
+    /// <summary>KBDLLHOOKSTRUCT.flags bit: the event came from software, not a keyboard.</summary>
+    public const uint LLKHF_INJECTED = 0x10;
 
     public const int WM_MOUSEMOVE = 0x0200;
     public const int WM_LBUTTONDOWN = 0x0201;
@@ -96,6 +102,30 @@ internal static class NativeMethods
     [DllImport("kernel32.dll")]
     public static extern uint GetCurrentThreadId();
 
+    // With a null window, WM_TIMER is posted to the calling thread's own queue.
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern UIntPtr SetTimer(IntPtr hWnd, UIntPtr nIDEvent, uint uElapse, IntPtr lpTimerFunc);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool KillTimer(IntPtr hWnd, UIntPtr uIDEvent);
+
+    // ---- Hook health (has Windows silently dropped a hook?) ---------------
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LASTINPUTINFO
+    {
+        public uint cbSize;
+        public uint dwTime;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+
+    // Same clock as LASTINPUTINFO.dwTime.
+    [DllImport("kernel32.dll")]
+    public static extern uint GetTickCount();
+
     // ---- Foreground-window inspection (privacy exclusions) ----------------
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
@@ -109,8 +139,14 @@ internal static class NativeMethods
     [DllImport("user32.dll", SetLastError = true)]
     public static extern int GetWindowTextLength(IntPtr hWnd);
 
-    // ---- WinEvent hook for foreground changes -----------------------------
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr FindWindowEx(IntPtr hWndParent, IntPtr hWndChildAfter, string? lpszClass, string? lpszWindow);
+
+    // ---- WinEvent hooks for foreground and title changes ------------------
     public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    public const uint EVENT_OBJECT_NAMECHANGE = 0x800C;
+    public const int OBJID_WINDOW = 0;
+    public const int CHILDID_SELF = 0;
     public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
 
     public delegate void WinEventDelegate(

@@ -68,7 +68,7 @@ public sealed class HistoryViewModel : PageViewModel
         long max = buckets.Count > 0 ? buckets.Max(b => b.Count) : 0;
         var busiest = buckets.OrderByDescending(b => b.Count).FirstOrDefault();
         BusiestCount = busiest.Count;
-        BusiestLabel = busiest.Full ?? "—";
+        BusiestLabel = max > 0 ? busiest.Full : "—";
 
         foreach (var b in buckets)
         {
@@ -85,12 +85,16 @@ public sealed class HistoryViewModel : PageViewModel
 
     private static List<Bucket> GroupDays(IReadOnlyList<(DateTime Date, long Total)> daily)
     {
-        // Last 21 days for readability.
-        return daily.TakeLast(21).Select(d => new Bucket(
-            d.Date.Day.ToString(CultureInfo.CurrentCulture),
-            d.Date.ToString("ddd", CultureInfo.CurrentCulture),
-            d.Date.ToString("dddd, MMM d", CultureInfo.CurrentCulture),
-            d.Total)).ToList();
+        // The last 21 calendar days, ending today; days without typing show as zero.
+        var totals = daily.ToDictionary(d => d.Date, d => d.Total);
+        return Enumerable.Range(0, 21)
+            .Select(i => DateTime.Today.AddDays(i - 20))
+            .Select(date => new Bucket(
+                date.Day.ToString(CultureInfo.CurrentCulture),
+                date.ToString("ddd", CultureInfo.CurrentCulture),
+                date.ToString("dddd, MMM d", CultureInfo.CurrentCulture),
+                totals.GetValueOrDefault(date)))
+            .ToList();
     }
 
     private static List<Bucket> GroupWeeks(IReadOnlyList<(DateTime Date, long Total)> daily)

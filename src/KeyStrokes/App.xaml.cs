@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Windows;
 using WinForms = System.Windows.Forms;
+using KeyStrokes.Helpers;
 using KeyStrokes.Services;
 using KeyStrokes.ViewModels;
 
@@ -10,41 +11,83 @@ namespace KeyStrokes;
 public partial class App : Application
 {
     private const string MutexName = "KeyStrokes.SingleInstance.6b1f";
+    private const string ShowEventName = "KeyStrokes.ShowWindow.6b1f";
 
     private Mutex? _instanceMutex;
+    private EventWaitHandle? _showEvent;
+    private RegisteredWaitHandle? _showEventWait;
     private TrackingService? _tracking;
     private MainViewModel? _viewModel;
     private MainWindow? _mainWindow;
 
     private WinForms.NotifyIcon? _tray;
     private WinForms.ToolStripMenuItem? _pauseResumeItem;
+    private TrayIconSet? _trayIcons;
     private bool _explicitExit;
+    private bool _errorDialogOpen;
     private bool _firstHideBalloonShown;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        // Single instance — a second launch just bows out.
+        // Before any window exists, so the brushes are still changeable.
+        Helpers.GradientMotion.Start(this);
+
+        // Single instance — a second launch brings up the running window and bows out.
         _instanceMutex = new Mutex(true, MutexName, out bool isNew);
+        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         if (!isNew)
         {
+            _showEvent.Set();
             Shutdown();
             return;
         }
 
         DispatcherUnhandledException += (_, args) =>
         {
-            MessageBox.Show("An unexpected error occurred:\n\n" + args.Exception.Message,
-                "KeyStrokes", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
+            if (_errorDialogOpen) return; // a repeating error must not stack dialogs
+            _errorDialogOpen = true;
+            try
+            {
+                MessageBox.Show("An unexpected error occurred:\n\n" + args.Exception.Message,
+                    "KeyStrokes", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally { _errorDialogOpen = false; }
         };
 
+        try
+        {
+            StartApp();
+        }
+        catch (Exception ex)
+        {
+            // Without this the process would linger with no window, blocking later launches.
+            // No save here: whatever is on disk is better than a half-started state.
+            _explicitExit = true;
+            _viewModel?.StopClock();
+            RemoveTray();
+            _tracking?.Dispose();
+            MessageBox.Show("KeyStrokes could not start:\n\n" + ex.Message,
+                "KeyStrokes", MessageBoxButton.OK, MessageBoxImage.Error);
+            ReleaseInstance();
+            Shutdown(1);
+        }
+    }
+
+    private void StartApp()
+    {
         _tracking = new TrackingService();
         _tracking.Initialize();
 
         _viewModel = new MainViewModel(_tracking);
         _viewModel.ExitRequested += ExitApp;
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(MainViewModel.StatusKind) or nameof(MainViewModel.StatusText))
+                UpdateTrayState();
+        };
         _tracking.StateChanged += OnTrackingStateChanged;
 
         _mainWindow = new MainWindow { DataContext = _viewModel };
@@ -52,10 +95,17 @@ public partial class App : Application
 
         SetupTray();
 
+        // Logoff/shutdown: commit before returning, because WPF exits right afterwards.
+        SessionEnding += (_, __) => StopAndSave(TimeSpan.FromSeconds(3));
+
         _mainWindow.Show();
         _viewModel.StartClock();
 
-        SessionEnding += (_, __) => _ = _tracking?.SaveNowAsync();
+        _showEventWait = ThreadPool.RegisterWaitForSingleObject(_showEvent!,
+            (_, __) => Dispatcher.BeginInvoke(ShowMainWindow), null, Timeout.Infinite, executeOnlyOnce: false);
+
+        if (_tracking.Storage.LoadWarning is { } warning)
+            MessageBox.Show(warning, "KeyStrokes", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private void SetupTray()
@@ -75,7 +125,7 @@ public partial class App : Application
         {
             BackColor = Color.FromArgb(26, 32, 46),
             ForeColor = Color.FromArgb(230, 234, 245),
-            RenderMode = WinForms.ToolStripRenderMode.System,
+            Renderer = new TrayMenuRenderer(),
         };
 
         var showItem = new WinForms.ToolStripMenuItem("Show KeyStrokes", null, (_, __) => ShowMainWindow());
@@ -94,9 +144,10 @@ public partial class App : Application
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add(exitItem);
 
+        _trayIcons = new TrayIconSet(icon);
         _tray = new WinForms.NotifyIcon
         {
-            Icon = icon,
+            Icon = _trayIcons.For("off"),
             Visible = true,
             Text = "KeyStrokes",
             ContextMenuStrip = menu,
@@ -115,22 +166,23 @@ public partial class App : Application
 
     private void UpdateTrayState()
     {
-        if (_tracking == null || _tray == null) return;
+        if (_viewModel == null || _tray == null || _trayIcons == null) return;
 
-        bool on = _tracking.IsTrackingEnabled;
         if (_pauseResumeItem != null)
-            _pauseResumeItem.Text = on ? "Pause tracking" : "Resume tracking";
+        {
+            _pauseResumeItem.Text = _viewModel.IsTrackingEnabled ? "Pause tracking" : "Resume tracking";
+            // On a fresh install capture starts only from the first-run screen.
+            _pauseResumeItem.Enabled = !_viewModel.NeedsFirstRun;
+        }
 
-        string status = !on ? "Tracking off"
-            : _tracking.IsExcluded ? "Privacy pause"
-            : "Recording";
+        _tray.Icon = _trayIcons.For(_viewModel.StatusKind);
         // NotifyIcon tooltip text is limited to 63 chars.
-        _tray.Text = $"KeyStrokes — {status}";
+        _tray.Text = $"KeyStrokes — {_viewModel.StatusText}";
     }
 
     private void ShowMainWindow()
     {
-        if (_mainWindow == null) return;
+        if (_mainWindow == null || _explicitExit) return;
         _mainWindow.Show();
         if (_mainWindow.WindowState == WindowState.Minimized)
             _mainWindow.WindowState = WindowState.Normal;
@@ -144,7 +196,8 @@ public partial class App : Application
         if (_explicitExit) return;
 
         var settings = _tracking?.Settings;
-        if (settings == null || settings.MinimizeToTrayOnClose)
+        // Before Start has been pressed there is nothing to keep running.
+        if (settings == null || (settings.HasStarted && settings.MinimizeToTrayOnClose))
         {
             // Hide to tray instead of exiting.
             e.Cancel = true;
@@ -154,7 +207,7 @@ public partial class App : Application
             {
                 _firstHideBalloonShown = true;
                 _tray.BalloonTipTitle = "Still running";
-                _tray.BalloonTipText = "KeyStrokes is tracking from the tray. Right-click the icon to pause or exit.";
+                _tray.BalloonTipText = "KeyStrokes is still running in the tray. Right-click the icon to pause or exit.";
                 _tray.ShowBalloonTip(3000);
             }
         }
@@ -167,31 +220,42 @@ public partial class App : Application
     private void ExitApp()
     {
         if (_explicitExit) return;
-        _explicitExit = true;
-
-        _viewModel?.StopClock();
-
-        if (_tray != null)
-        {
-            _tray.Visible = false;
-            _tray.Dispose();
-            _tray = null;
-        }
-
-        try
-        {
-            // Graceful commit on exit — block briefly so data is flushed.
-            _tracking?.ShutdownAsync().GetAwaiter().GetResult();
-        }
-        catch { /* never block shutdown on a save error */ }
-
-        _tracking?.Dispose();
+        StopAndSave(TimeSpan.FromSeconds(5));
 
         try { _mainWindow?.Close(); } catch { }
 
+        ReleaseInstance();
+        Shutdown();
+    }
+
+    private void StopAndSave(TimeSpan saveTimeout)
+    {
+        if (_explicitExit) return;
+        _explicitExit = true;
+
+        _viewModel?.StopClock();
+        RemoveTray();
+
+        try { _tracking?.Shutdown(saveTimeout); }
+        catch { /* never block shutdown on an error */ }
+        _tracking?.Dispose();
+    }
+
+    private void RemoveTray()
+    {
+        if (_tray == null) return;
+        _tray.Visible = false;
+        _tray.Dispose();
+        _tray = null;
+        _trayIcons?.Dispose();
+        _trayIcons = null;
+    }
+
+    private void ReleaseInstance()
+    {
+        _showEventWait?.Unregister(null);
+        _showEvent?.Dispose();
         _instanceMutex?.ReleaseMutex();
         _instanceMutex?.Dispose();
-
-        Shutdown();
     }
 }

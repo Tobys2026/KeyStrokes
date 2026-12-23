@@ -41,13 +41,31 @@ public sealed class AnimatedNumber : TextBlock
         set => SetValue(DisplayProperty, value);
     }
 
+    // A value of 0 equals the default, so no change callback ever fires for it:
+    // the text has to be written once up front or zero shows as blank.
+    protected override void OnInitialized(EventArgs e)
+    {
+        base.OnInitialized(e);
+        Show(Display);
+    }
+
+    private void Show(double number) => Text = number.ToString(NumberFormat, CultureInfo.CurrentCulture);
+
     private static void OnValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var self = (AnimatedNumber)d;
-        double from = self.Display;
         double to = (double)e.NewValue;
 
-        var anim = new DoubleAnimation(from, to, new Duration(TimeSpan.FromMilliseconds(600)))
+        // Off screen (first bind, or page not shown yet): jump straight to the value.
+        if (!self.IsVisible)
+        {
+            self.BeginAnimation(DisplayProperty, null);
+            self.Display = to;
+            self.Show(to);
+            return;
+        }
+
+        var anim = new DoubleAnimation(self.Display, to, new Duration(TimeSpan.FromMilliseconds(600)))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
         };
@@ -55,8 +73,5 @@ public sealed class AnimatedNumber : TextBlock
     }
 
     private static void OnDisplayChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        var self = (AnimatedNumber)d;
-        self.Text = ((double)e.NewValue).ToString(self.NumberFormat, CultureInfo.CurrentCulture);
-    }
+        => ((AnimatedNumber)d).Show((double)e.NewValue);
 }

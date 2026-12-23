@@ -15,7 +15,7 @@
             <helpers:StringToVisibilityConverter x:Key="StrToVis"/>
             <helpers:KeyWidthConverter x:Key="KeyWidth"/>
             <helpers:FractionToWidthConverter x:Key="FracWidth"/>
-            <helpers:FractionToHeightConverter x:Key="FracHeight"/>
+            <helpers:FractionToStarConverter x:Key="FracStar"/>
             <helpers:ThousandsConverter x:Key="Thousands"/>
             <helpers:EnumLabelConverter x:Key="EnumLabel"/>
             <helpers:IntensityToGlowConverter x:Key="IntensityGlow"/>
