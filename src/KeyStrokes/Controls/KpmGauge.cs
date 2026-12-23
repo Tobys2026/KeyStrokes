@@ -58,10 +58,13 @@ public sealed class KpmGauge : FrameworkElement
         double w = ActualWidth, h = ActualHeight;
         if (w <= 0 || h <= 0) return;
 
+        // A 270° arc is 2r wide and about 1.707r tall; fit that box and centre it so
+        // nothing (arc, needle or hub) draws outside the control onto the readout.
+        const double Inset = 16;
+        double radius = Math.Min((w - Inset) / 2, (h - Inset) / 1.707);
+        if (radius <= 14) return;
         double cx = w / 2;
-        double cy = h * 0.60;
-        double radius = Math.Min(w / 2, h * 0.62) - 14;
-        if (radius <= 0) return;
+        double cy = (h - radius * 1.707) / 2 + radius;
 
         double thickness = Math.Max(6, radius * 0.16);
         double max = Maximum <= 0 ? 1 : Maximum;
@@ -73,9 +76,7 @@ public sealed class KpmGauge : FrameworkElement
         dc.DrawGeometry(null, trackPen, BuildArc(cx, cy, radius, 0, 1));
 
         // Value arc with an indigo→pink gradient
-        var grad = new LinearGradientBrush(
-            Color.FromRgb(0x63, 0x66, 0xF1), Color.FromRgb(0xFF, 0x3D, 0x9A), 0);
-        grad.Freeze();
+        var grad = (Brush)FindResource("AccentGradientHBrush");
         var valuePen = new Pen(grad, thickness)
         { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         if (frac > 0.001)

@@ -1,11 +1,25 @@
-<UserControl x:Class="KeyStrokes.Views.HeatmapView"
+﻿<UserControl x:Class="KeyStrokes.Views.HeatmapView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="clr-namespace:KeyStrokes.Controls"
              xmlns:vm="clr-namespace:KeyStrokes.ViewModels"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:HeatmapViewModel}">
+
+    <UserControl.Resources>
+        <Style x:Key="MouseStat" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+        </Style>
+        <Style x:Key="MouseStatValue" TargetType="TextBlock" BasedOn="{StaticResource MouseStat}">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+        </Style>
+    </UserControl.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -14,12 +28,13 @@
         </Grid.RowDefinitions>
 
         <!-- Toolbar -->
-        <Grid Grid.Row="0" Margin="0,0,0,16">
+        <Grid Grid.Row="0" Margin="0,0,0,8">
             <ComboBox HorizontalAlignment="Left" Style="{StaticResource ScopeCombo}" VerticalAlignment="Center"
+                      AutomationProperties.Name="Time range"
                       ItemsSource="{Binding Scopes}" SelectedItem="{Binding SelectedScope}">
                 <ComboBox.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock Text="{Binding Converter={StaticResource EnumLabel}}"/>
+                        <TextBlock Text="{Binding Converter={StaticResource EnumLabel}}" Foreground="{StaticResource TextPrimaryBrush}"/>
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
@@ -28,217 +43,224 @@
                 <TextBlock Text="&#xEC4A;" FontFamily="{StaticResource IconFont}" FontSize="14"
                            Foreground="{StaticResource Accent2Brush}" VerticalAlignment="Center"/>
                 <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}">
-                    <Run Text="Hottest: "/><Run Text="{Binding HottestKey, Mode=OneWay}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                    <Run Text="Hottest key: "/><Run Text="{Binding HottestKey, Mode=OneWay}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
                     <Run Text=" ("/><Run Text="{Binding HottestCount, Mode=OneWay, Converter={StaticResource Thousands}}"/><Run Text=")"/>
                 </TextBlock>
             </StackPanel>
         </Grid>
 
         <!-- Keyboard -->
-        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="28">
+        <ctl:CardBorder Grid.Row="1" Style="{StaticResource Card}" Padding="20,12">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+                <!-- Scales with the window, so it neither clips when small nor shrinks into a corner when large. -->
+                <Viewbox Grid.Row="0" Stretch="Uniform">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
 
-                    <!-- Keyboard -->
-                    <ItemsControl Grid.Column="0" ItemsSource="{Binding Rows}" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <ItemsControl ItemsSource="{Binding Keys}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal"/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="{Binding WidthUnits, Converter={StaticResource KeyWidth}}"
-                                                    Height="46" Margin="3" CornerRadius="8"
-                                                    Effect="{Binding Intensity, Converter={StaticResource IntensityGlow}}">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="{Binding Fill}"/>
-                                                        <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}"/>
-                                                        <Setter Property="BorderThickness" Value="1"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsSpacer}" Value="True">
-                                                                <Setter Property="Background" Value="Transparent"/>
-                                                                <Setter Property="BorderThickness" Value="0"/>
-                                                                <Setter Property="Effect" Value="{x:Null}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
+                        <!-- Keyboard -->
+                        <ItemsControl Grid.Column="0" ItemsSource="{Binding Rows}" VerticalAlignment="Center" IsTabStop="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ItemsControl ItemsSource="{Binding Keys}" IsTabStop="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="{Binding WidthUnits, Converter={StaticResource KeyWidth}}"
+                                                        Height="46" Margin="3" CornerRadius="8"
+                                                        Effect="{Binding Intensity, Converter={StaticResource IntensityGlow}}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{Binding Fill}"/>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}"/>
+                                                            <Setter Property="BorderThickness" Value="1"/>
+                                                            <Style.Triggers>
+                                                                <!-- Gaps keep their width but draw nothing and have no tooltip. -->
+                                                                <DataTrigger Binding="{Binding IsSpacer}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Hidden"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Border.ToolTip>
+                                                        <ToolTip>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Face}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                                                <TextBlock Foreground="{StaticResource TextSecondaryBrush}">
+                                                                    <Run Text="{Binding Count, Mode=OneWay, Converter={StaticResource Thousands}}"/><Run Text=" presses"/>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </Border.ToolTip>
+                                                    <Grid Margin="6,4">
+                                                        <TextBlock Text="{Binding Face}" FontSize="13" FontWeight="SemiBold"
+                                                                   VerticalAlignment="Top" HorizontalAlignment="Left"
+                                                                   Foreground="#F0FFFFFF"/>
+                                                        <TextBlock Text="{Binding Count, Converter={StaticResource Thousands}}"
+                                                                   FontSize="11" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                                                                   Foreground="#CCFFFFFF">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Count}" Value="0">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Separator -->
+                        <Border Grid.Column="1" Width="1" Background="{StaticResource StrokeBrush}" Margin="24,10" VerticalAlignment="Stretch" SnapsToDevicePixels="True"/>
+
+                        <!-- Mouse Representation -->
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center" Width="170">
+                            <TextBlock Text="MOUSE" HorizontalAlignment="Center" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"/>
+
+                            <Grid HorizontalAlignment="Center" Width="120" Height="170">
+                                <!-- Main Mouse Body Border -->
+                                <Border BorderBrush="{StaticResource StrokeBrush}" BorderThickness="2" CornerRadius="45" Background="#111622">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="70"/>
+                                            <RowDefinition Height="*"/>
+                                        </Grid.RowDefinitions>
+
+                                        <!-- Top half: Buttons -->
+                                        <Grid Grid.Row="0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="1"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Left Mouse Button -->
+                                            <Border Grid.Column="0" CornerRadius="43,0,0,0" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,1,1" Background="{Binding LeftClickFill}" Margin="1,1,0,0">
                                                 <Border.ToolTip>
                                                     <ToolTip>
-                                                        <StackPanel>
-                                                            <TextBlock Text="{Binding Face}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                                                            <TextBlock Foreground="{StaticResource TextSecondaryBrush}">
-                                                                <Run Text="{Binding Count, Mode=OneWay, Converter={StaticResource Thousands}}"/><Run Text=" presses"/>
-                                                            </TextBlock>
-                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding LeftClickCount, Converter={StaticResource Thousands}, StringFormat='Left Click: {0} presses'}"/>
                                                     </ToolTip>
                                                 </Border.ToolTip>
-                                                <Grid Margin="6,4">
-                                                    <TextBlock Text="{Binding Face}" FontSize="12" FontWeight="SemiBold"
-                                                               VerticalAlignment="Top" HorizontalAlignment="Left"
-                                                               Foreground="#F0FFFFFF"/>
-                                                    <TextBlock Text="{Binding Count, Converter={StaticResource Thousands}}"
-                                                               FontSize="10.5" VerticalAlignment="Bottom" HorizontalAlignment="Right"
-                                                               Foreground="#CCFFFFFF">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding Count}" Value="0">
-                                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </Grid>
+                                                <TextBlock Text="L" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="#CCFFFFFF"/>
                                             </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
 
-                    <!-- Separator -->
-                    <Border Grid.Column="1" Width="1" Background="{StaticResource StrokeBrush}" Margin="32,10" VerticalAlignment="Stretch" SnapsToDevicePixels="True"/>
+                                            <!-- Divider -->
+                                            <Border Grid.Column="1" Background="{StaticResource StrokeBrush}" Height="70" VerticalAlignment="Stretch"/>
 
-                    <!-- Mouse Representation -->
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center" Width="200">
-                        <TextBlock Text="MOUSE DEVICE" HorizontalAlignment="Center" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,16"/>
+                                            <!-- Right Mouse Button -->
+                                            <Border Grid.Column="2" CornerRadius="0,43,0,0" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1" Background="{Binding RightClickFill}" Margin="0,1,1,0">
+                                                <Border.ToolTip>
+                                                    <ToolTip>
+                                                        <TextBlock Text="{Binding RightClickCount, Converter={StaticResource Thousands}, StringFormat='Right Click: {0} presses'}"/>
+                                                    </ToolTip>
+                                                </Border.ToolTip>
+                                                <TextBlock Text="R" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="#CCFFFFFF"/>
+                                            </Border>
 
-                        <Grid HorizontalAlignment="Center" Width="130" Height="200">
-                            <!-- Main Mouse Body Border -->
-                            <Border BorderBrush="{StaticResource StrokeBrush}" BorderThickness="2" CornerRadius="45" Background="#111622">
+                                            <!-- Scroll wheel: coloured by scrolling -->
+                                            <Border Grid.Column="1" HorizontalAlignment="Center" Width="12" Height="30" CornerRadius="6" Background="{Binding ScrollFill}" BorderBrush="{StaticResource StrokeStrongBrush}" BorderThickness="1" VerticalAlignment="Center" Margin="-6,0" Panel.ZIndex="10">
+                                                <Border.ToolTip>
+                                                    <ToolTip>
+                                                        <TextBlock Text="{Binding ScrollCount, Converter={StaticResource Thousands}, StringFormat='Scroll wheel steps: {0}'}"/>
+                                                    </ToolTip>
+                                                </Border.ToolTip>
+                                            </Border>
+                                        </Grid>
+
+                                        <!-- Bottom half: middle button -->
+                                        <Border Grid.Row="1" Width="34" Height="26" CornerRadius="8" VerticalAlignment="Top" Margin="0,12,0,0"
+                                                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" Background="{Binding MiddleClickFill}">
+                                            <Border.ToolTip>
+                                                <ToolTip>
+                                                    <TextBlock Text="{Binding MiddleClickCount, Converter={StaticResource Thousands}, StringFormat='Middle Click: {0} presses'}"/>
+                                                </ToolTip>
+                                            </Border.ToolTip>
+                                            <TextBlock Text="M" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="Bold" Foreground="#CCFFFFFF"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Side Buttons on the left edge (X1, X2) -->
+                                <StackPanel VerticalAlignment="Top" HorizontalAlignment="Left" Margin="-10,50,0,0">
+                                    <!-- X1 Button -->
+                                    <Border Width="10" Height="22" CornerRadius="3,0,0,3" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" Background="{Binding X1ClickFill}">
+                                        <Border.ToolTip>
+                                            <ToolTip>
+                                                <TextBlock Text="{Binding X1ClickCount, Converter={StaticResource Thousands}, StringFormat='X1 (Back) Button: {0} presses'}"/>
+                                            </ToolTip>
+                                        </Border.ToolTip>
+                                    </Border>
+                                    <Border Height="4"/>
+                                    <!-- X2 Button -->
+                                    <Border Width="10" Height="22" CornerRadius="3,0,0,3" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" Background="{Binding X2ClickFill}">
+                                        <Border.ToolTip>
+                                            <ToolTip>
+                                                <TextBlock Text="{Binding X2ClickCount, Converter={StaticResource Thousands}, StringFormat='X2 (Forward) Button: {0} presses'}"/>
+                                            </ToolTip>
+                                        </Border.ToolTip>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Counts in text, so none of them depend on hovering a small target -->
+                            <Border Style="{StaticResource InnerCard}" Padding="10,6" Margin="0,12,0,0" Background="#111622">
                                 <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
-                                        <RowDefinition Height="70"/>
-                                        <RowDefinition Height="*"/>
+                                        <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                                        <RowDefinition/><RowDefinition/><RowDefinition/>
                                     </Grid.RowDefinitions>
-
-                                    <!-- Top half: Buttons -->
-                                    <Grid Grid.Row="0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="1"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <!-- Left Mouse Button -->
-                                        <Border Grid.Column="0" CornerRadius="43,0,0,0" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,1,1" Background="{Binding LeftClickFill}" Margin="1,1,0,0">
-                                            <Border.ToolTip>
-                                                <ToolTip>
-                                                    <TextBlock Text="{Binding LeftClickCount, Converter={StaticResource Thousands}, StringFormat='Left Click: {0} presses'}"/>
-                                                </ToolTip>
-                                            </Border.ToolTip>
-                                            <TextBlock Text="L" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="#88FFFFFF"/>
-                                        </Border>
-
-                                        <!-- Divider -->
-                                        <Border Grid.Column="1" Background="{StaticResource StrokeBrush}" Height="70" VerticalAlignment="Stretch"/>
-
-                                        <!-- Right Mouse Button -->
-                                        <Border Grid.Column="2" CornerRadius="0,43,0,0" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1" Background="{Binding RightClickFill}" Margin="0,1,1,0">
-                                            <Border.ToolTip>
-                                                <ToolTip>
-                                                    <TextBlock Text="{Binding RightClickCount, Converter={StaticResource Thousands}, StringFormat='Right Click: {0} presses'}"/>
-                                                </ToolTip>
-                                            </Border.ToolTip>
-                                            <TextBlock Text="R" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" FontWeight="Bold" Foreground="#88FFFFFF"/>
-                                        </Border>
-
-                                        <!-- Middle Scroll Wheel in the center -->
-                                        <Border Grid.Column="1" HorizontalAlignment="Center" Width="10" Height="28" CornerRadius="5" Background="{Binding ScrollFill}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" VerticalAlignment="Center" Margin="-5,0,0,0" Panel.ZIndex="10">
-                                            <Border.ToolTip>
-                                                <ToolTip>
-                                                    <TextBlock Text="{Binding ScrollCount, Converter={StaticResource Thousands}, StringFormat='Scroll Wheel Actions: {0}'}"/>
-                                                </ToolTip>
-                                            </Border.ToolTip>
-                                        </Border>
-                                    </Grid>
-
-                                    <!-- Bottom half: Mouse Body -->
-                                    <Grid Grid.Row="1">
-                                        <!-- Middle Click Tooltip and visual info -->
-                                        <TextBlock Text="M" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,10,0,0" FontSize="12" FontWeight="Bold" Foreground="#33FFFFFF"/>
-
-                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                            <!-- Sensor icon -->
-                                            <TextBlock Text="&#xE91C;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="{StaticResource Accent1Brush}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                                            <TextBlock Text="Sensor" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </Grid>
-                            </Border>
-
-                            <!-- Side Buttons on the left edge (X1, X2) -->
-                            <StackPanel VerticalAlignment="Top" HorizontalAlignment="Left" Margin="-10,50,0,0">
-                                <!-- X1 Button -->
-                                <Border Width="8" Height="22" CornerRadius="3,0,0,3" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" Background="{Binding X1ClickFill}">
-                                    <Border.ToolTip>
-                                        <ToolTip>
-                                            <TextBlock Text="{Binding X1ClickCount, Converter={StaticResource Thousands}, StringFormat='X1 (Back) Button: {0} presses'}"/>
-                                        </ToolTip>
-                                    </Border.ToolTip>
-                                </Border>
-                                <Border Height="4"/>
-                                <!-- X2 Button -->
-                                <Border Width="8" Height="22" CornerRadius="3,0,0,3" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" Background="{Binding X2ClickFill}">
-                                    <Border.ToolTip>
-                                        <ToolTip>
-                                            <TextBlock Text="{Binding X2ClickCount, Converter={StaticResource Thousands}, StringFormat='X2 (Forward) Button: {0} presses'}"/>
-                                        </ToolTip>
-                                    </Border.ToolTip>
-                                </Border>
-                            </StackPanel>
-                        </Grid>
-
-                        <!-- Distance and Scroll Labels below the mouse image -->
-                        <StackPanel Margin="0,16,0,0">
-                            <Border Style="{StaticResource Card}" Padding="8,6" Margin="0,4,0,0" Background="#111622">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Travel:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Column="1" HorizontalAlignment="Right" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}">
-                                        <Run Text="{Binding MouseDistance, StringFormat='N0'}"/><Run Text=" px"/>
-                                    </TextBlock>
-                                </Grid>
-                            </Border>
-                            <Border Style="{StaticResource Card}" Padding="8,6" Margin="0,4,0,0" Background="#111622">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Scroll:" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}"/>
-                                    <TextBlock Grid.Column="1" HorizontalAlignment="Right" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}">
-                                        <Run Text="{Binding ScrollDistance, StringFormat='N0'}"/><Run Text=" units"/>
-                                    </TextBlock>
+                                    <TextBlock Grid.Row="0" Text="Left" Style="{StaticResource MouseStat}"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding LeftClickCount, Converter={StaticResource Thousands}}" Style="{StaticResource MouseStatValue}"/>
+                                    <TextBlock Grid.Row="1" Text="Right" Style="{StaticResource MouseStat}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding RightClickCount, Converter={StaticResource Thousands}}" Style="{StaticResource MouseStatValue}"/>
+                                    <TextBlock Grid.Row="2" Text="Middle" Style="{StaticResource MouseStat}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MiddleClickCount, Converter={StaticResource Thousands}}" Style="{StaticResource MouseStatValue}"/>
+                                    <TextBlock Grid.Row="3" Text="Back" Style="{StaticResource MouseStat}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding X1ClickCount, Converter={StaticResource Thousands}}" Style="{StaticResource MouseStatValue}"/>
+                                    <TextBlock Grid.Row="4" Text="Forward" Style="{StaticResource MouseStat}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding X2ClickCount, Converter={StaticResource Thousands}}" Style="{StaticResource MouseStatValue}"/>
+                                    <TextBlock Grid.Row="5" Text="Scrolled" Style="{StaticResource MouseStat}"/>
+                                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding ScrollText}" Style="{StaticResource MouseStatValue}"/>
+                                    <TextBlock Grid.Row="6" Text="Travel" Style="{StaticResource MouseStat}"/>
+                                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding MouseTravel}" Style="{StaticResource MouseStatValue}"
+                                               Background="Transparent" ToolTip="{Binding MouseTravelTip}"/>
                                 </Grid>
                             </Border>
                         </StackPanel>
-                    </StackPanel>
-                </Grid>
+                    </Grid>
+                </Viewbox>
+
+                <TextBlock Grid.Row="1" Text="Nothing counted in this range yet." Style="{StaticResource Body}"
+                           HorizontalAlignment="Center" Margin="0,12,0,0"
+                           Visibility="{Binding HasNoData, Converter={StaticResource BoolToVis}}"/>
 
                 <!-- Legend -->
-                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,28,0,0">
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
                     <TextBlock Text="Less" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <Border Width="240" Height="10" CornerRadius="5" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1">
                         <Border.Background>
@@ -254,8 +276,10 @@
                         </Border.Background>
                     </Border>
                     <TextBlock Text="More" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    <TextBlock Text="Keys and mouse are each scaled to their own busiest input."
+                               Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="20,0,0,0"/>
                 </StackPanel>
             </Grid>
-        </Border>
+        </ctl:CardBorder>
     </Grid>
 </UserControl>

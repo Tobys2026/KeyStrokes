@@ -5,9 +5,9 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-A native, local-first keystroke telemetry and productivity tracker for Windows 11 — built with **WPF on .NET 10** and a low-level Win32 keyboard hook. It counts *how much* and *how fast* you type (per-key frequencies, KPM, daily trends) without ever recording *what* you type.
+A native, local-first keystroke telemetry and productivity tracker for Windows 11 — built with **WPF on .NET 10** and a low-level Win32 keyboard hook. It counts *how much* and *how fast* you type (per-key frequencies, KPM, daily trends) without recording the text you type.
 
-> **Privacy by design.** KeyStrokes stores only aggregate counts — never the order keys were pressed — so typed content (passwords, messages) cannot be reconstructed from its data. It makes **zero network calls**, and it automatically pauses when a password manager or sign-in window is focused.
+> **Privacy by design.** KeyStrokes stores per-key daily totals, never the order keys were pressed. It makes **zero network calls**, and it pauses when a listed app is focused or a window title looks like a sign-in page. See [Known limitations](#known-limitations) for what that cannot catch.
 
 <!-- TODO: add screenshots, e.g. docs/dashboard.png and docs/heatmap.png -->
 <!-- ![Dashboard](docs/dashboard.png) -->
@@ -18,21 +18,21 @@ A native, local-first keystroke telemetry and productivity tracker for Windows 1
 
 | Module | What it does |
 | --- | --- |
-| **Live dashboard** | Animated odometer counters (lifetime / session / today), a live KPM speedometer gauge with an eased needle, top-5 keys, and session stats. |
+| **Overview** | Today, live speed, session and all-time figures, a keyboard and mouse heatmap, top keys and session details on one screen. |
 | **Mouse metrics** | Click counts per button, scroll-wheel ticks and total distance travelled by the pointer and wheel. Only counts and distances are stored, never positions or paths. |
-| **Master toggle** | A prominent switch. When off, the keyboard hook is **fully removed** — zero capture, zero CPU. |
-| **Breakdown** | A searchable, sortable grid of every key with exact counts, category, and share of total (scope: all-time / today / session). |
-| **Heatmap** | A stylized virtual keyboard whose keys glow from cold blue → hot neon pink by usage frequency. |
+| **Master toggle** | A prominent switch. When off, the keyboard hook is **fully removed**, so nothing is captured. On a fresh install nothing is recorded until you press Start. |
+| **Keys** | A searchable, sortable grid of every key with exact counts, category, and share of total (scope: all-time / today / session). |
+| **Heatmap** | A virtual keyboard whose keys glow from cold blue → hot neon pink by usage, with a separate scale for the mouse. |
 | **History** | Daily / weekly / monthly trend bars with totals, busiest period, daily average, and active-day count. |
 | **System tray** | Closing the window minimizes to the tray; right-click to pause/resume or exit. |
-| **Export** | Formatted CSV (key breakdown) and JSON (full data). |
+| **Export** | CSV of the key breakdown (following the selected range and search) and JSON of the full data. |
 | **Privacy exclusions** | Configurable list of protected apps and window-title keywords that suspend capture. |
 
 ## Design
 
-- **Fluent / Windows 11 aesthetics:** native **Mica** backdrop (via DWM), custom window chrome, rounded corners, and a dark monochrome-slate palette (`#0B0F19`) with electric-indigo → neon-pink accents.
-- **Bento grid** dashboard with glass cards that let the Mica backdrop show through the gaps.
-- **60 FPS micro-interactions:** counters ease to new values; the KPM needle animates smoothly; the master toggle thumb springs.
+- **Windows 11 feel:** custom window chrome, rounded corners, and a dark navy palette (`#0B0F19`) with electric-indigo → neon-pink accents.
+- **Keyboard-first layout:** tabs along the top, with the heatmap as the centrepiece.
+- **Motion:** flowing accent gradients (off when Windows animations are off), easing counters and a springing switch.
 
 ## Architecture
 
@@ -42,14 +42,14 @@ Services/       TrackingService (engine), StorageService (atomic JSON), PrivacyS
                 KeyMapper, ExportService
 Models/         AppData (persistence) + observable UI models
 ViewModels/     MVVM: MainViewModel shell + one PageViewModel per view
-Controls/       AnimatedNumber (odometer), KpmGauge (speedometer)
-Views/          Dashboard / Breakdown / Heatmap / History / Settings (UserControls)
+Controls/       AnimatedNumber (odometer), CardBorder
+Views/          Overview (Dashboard + Heatmap) / Keys / History / Settings
 Themes/         Palette.xaml + Styles.xaml (all control styling)
 ```
 
-**Zero input lag.** The low-level keyboard hook runs on its own background thread with a private Win32 message pump. Its callback is O(1) — it only reads a couple of volatile flags and raises an event. Counting happens lock-free (`ConcurrentDictionary` + interlocked totals) on that thread; the UI merely polls the current values a few times a second, so heavy typing or gaming is never blocked behind the WPF UI thread.
+**Low input lag.** The low-level keyboard hook runs on its own background thread with a private Win32 message pump. Its callback does a small, fixed amount of work: it checks the focused window and updates counters under a short lock. The UI polls the values a few times a second, so typing is never blocked behind the WPF UI thread.
 
-**No corruption.** Persistence uses `System.Text.Json` (BCL, no external packages) with atomic writes (temp file + replace) and a rolling `.bak`. Data auto-saves every 15 s and commits gracefully on exit.
+**Careful saving.** Persistence uses `System.Text.Json` (no external packages), writing to a temporary file, flushing it to disk and then swapping it in. A backup holding everything up to the previous day is used if the main file is damaged. Data auto-saves every 15 s and on exit.
 
 ## Requirements
 
@@ -80,11 +80,14 @@ dotnet publish src/KeyStrokes -c Release -r win-x64 --self-contained true `
 
 ## Where data lives
 
-`%APPDATA%\KeyStrokes\data.json` (with `data.json.bak`). Delete it to reset all statistics.
+`%APPDATA%\KeyStrokes\data.json` (with `data.json.bak`). To reset all statistics use **Erase all data** in Settings, or delete both files.
 
 ## Known limitations
 
-- Privacy exclusions are re-evaluated when the **focused window changes**. If a browser tab navigates to a sign-in page without the window losing focus, capture is not paused automatically. Because only aggregate counts are stored this does not expose typed content, but it can add those key presses to your totals.
+- Password fields in windows with ordinary titles are not detected, nor are sign-in titles in other languages or browser-extension password vaults.
+- Per-key counts are kept for each day, so a day with very little typing can hint at which characters were used.
+- Typing in apps running as administrator is not counted.
+- Software-generated keys, including the on-screen keyboard and key remappers, are ignored unless you enable them in Settings.
 - Windows only (Win32 low-level hooks).
 - No automated tests yet.
 

@@ -1,13 +1,14 @@
-<UserControl x:Class="KeyStrokes.Views.SettingsView"
+﻿<UserControl x:Class="KeyStrokes.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="clr-namespace:KeyStrokes.Controls"
              xmlns:vm="clr-namespace:KeyStrokes.ViewModels"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:SettingsViewModel}">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0" IsTabStop="False">
         <Grid Margin="-7">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.15*"/>
@@ -19,37 +20,62 @@
             </Grid.RowDefinitions>
 
             <!-- Privacy exclusions -->
-            <Border Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" Style="{StaticResource Card}" Margin="7">
+            <ctl:CardBorder Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" Style="{StaticResource Card}" Margin="7">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE72E;" FontFamily="{StaticResource IconFont}" FontSize="16"
-                                   Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Text="Sensitive field protection" Style="{StaticResource SectionTitle}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Protected apps and windows" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <TextBlock Style="{StaticResource Body}" Margin="0,10,0,0" TextWrapping="Wrap"
                                Text="When any of these apps — or a window whose title contains one of these keywords — is in the foreground, capture is paused and keystrokes are discarded before they are ever counted."/>
+                    <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="Always protected, even if removed below: Windows credential prompts, and titles containing “log on”, “logon”, “passcode”, “verification code”, “two factor” or “2 step verification”."/>
 
                     <TextBlock Text="PROTECTED APPS (one per line)" Style="{StaticResource MetricLabel}" Margin="0,18,0,8"/>
-                    <TextBox Style="{StaticResource AppTextBox}" MinHeight="120" AcceptsReturn="True" TextWrapping="Wrap"
+                    <TextBox Style="{StaticResource AppTextBox}" MinHeight="120" MaxHeight="240" AcceptsReturn="True" TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                             AutomationProperties.Name="Protected apps, one per line"
                              Text="{Binding ExcludedProcessesText, UpdateSourceTrigger=PropertyChanged}"/>
 
+                    <Grid Margin="0,8,0,0" HorizontalAlignment="Left">
+                        <ComboBox x:Name="RunningAppPicker" Style="{StaticResource ScopeCombo}" MinWidth="240"
+                                  AutomationProperties.Name="Add a running app"
+                                  ItemsSource="{Binding RunningApps}"
+                                  DropDownOpened="OnRunningAppsOpened" DropDownClosed="OnRunningAppsClosed"
+                                  PreviewKeyDown="OnRunningAppsKeyDown" PreviewMouseWheel="OnRunningAppsWheel"/>
+                        <TextBlock Text="Add a running app…" Style="{StaticResource Body}" Margin="13,0,0,0"
+                                   VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </Grid>
+
                     <TextBlock Text="PROTECTED WINDOW-TITLE KEYWORDS (one per line)" Style="{StaticResource MetricLabel}" Margin="0,16,0,8"/>
-                    <TextBox Style="{StaticResource AppTextBox}" MinHeight="120" AcceptsReturn="True" TextWrapping="Wrap"
+                    <TextBox Style="{StaticResource AppTextBox}" MinHeight="120" MaxHeight="240" AcceptsReturn="True" TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                             AutomationProperties.Name="Protected window title keywords, one per line"
                              Text="{Binding ExcludedTitleKeywordsText, UpdateSourceTrigger=PropertyChanged}"/>
 
-                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                    <WrapPanel Margin="0,16,0,0">
                         <Button Style="{StaticResource PrimaryButton}" Content="Save protection rules" Command="{Binding SaveCommand}"/>
-                        <TextBlock Text="{Binding StatusMessage}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{StaticResource SuccessBrush}" FontSize="12.5"
-                                   Visibility="{Binding StatusMessage, Converter={StaticResource StrToVis}}"/>
-                    </StackPanel>
+                        <TextBlock Text="Unsaved changes" Margin="14,0,0,0" VerticalAlignment="Center" FontSize="12.5"
+                                   Foreground="{StaticResource WarningBrush}"
+                                   Visibility="{Binding HasUnsavedChanges, Converter={StaticResource BoolToVis}}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding StatusMessage}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12.5"
+                               Visibility="{Binding StatusMessage, Converter={StaticResource StrToVis}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SaveFailed}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
-            </Border>
+            </ctl:CardBorder>
 
             <!-- Behavior -->
-            <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Card}" Margin="7">
+            <ctl:CardBorder Grid.Row="0" Grid.Column="1" Style="{StaticResource Card}" Margin="7">
                 <StackPanel>
                     <TextBlock Text="Behavior" Style="{StaticResource SectionTitle}"/>
                     <Grid Margin="0,14,0,0">
@@ -58,19 +84,35 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                            <TextBlock Text="Minimize to tray on close" FontSize="13.5" FontWeight="SemiBold"
+                            <TextBlock Text="Keep running in the tray when closed" FontSize="13.5" FontWeight="SemiBold"
                                        Foreground="{StaticResource TextPrimaryBrush}"/>
                             <TextBlock Text="Keep tracking in the background instead of exiting when you close the window."
                                        Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                         <ToggleButton Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Keep running in the tray when closed"
                                       IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}"/>
                     </Grid>
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                            <TextBlock Text="Count on-screen keyboard and remapped keys" FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+                            <TextBlock Text="Includes input generated by other software. Text auto-typed by a password manager is then counted too."
+                                       Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <ToggleButton Grid.Column="1" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Count on-screen keyboard and remapped keys"
+                                      IsChecked="{Binding CountInjectedInput, Mode=TwoWay}"/>
+                    </Grid>
                 </StackPanel>
-            </Border>
+            </ctl:CardBorder>
 
             <!-- Data & storage -->
-            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Margin="7">
+            <ctl:CardBorder Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Margin="7">
                 <StackPanel>
                     <TextBlock Text="Data &amp; storage" Style="{StaticResource SectionTitle}"/>
 
@@ -80,19 +122,19 @@
                                    FontFamily="Consolas, Cascadia Mono, monospace"/>
                     </Border>
 
-                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <WrapPanel Margin="0,12,0,0">
                         <Button Style="{StaticResource GhostButton}" Content="Open folder" Command="{Binding OpenDataFolderCommand}"/>
-                        <Button Style="{StaticResource GhostButton}" Content="Export CSV" Margin="8,0,0,0"
+                        <Button Style="{StaticResource GhostButton}" Content="Export CSV (all time)" Margin="8,0,0,0"
                                 Command="{Binding DataContext.ExportCsvCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                         <Button Style="{StaticResource GhostButton}" Content="Export JSON" Margin="8,0,0,0"
                                 Command="{Binding DataContext.ExportJsonCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                    </StackPanel>
+                    </WrapPanel>
 
                     <Rectangle Height="1" Fill="{StaticResource StrokeBrush}" Margin="0,18,0,16"/>
 
                     <TextBlock Text="DATA MANAGEMENT" Style="{StaticResource MetricLabel}" Margin="0,0,0,10"/>
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource GhostButton}" Content="Clear session"
+                        <Button Style="{StaticResource GhostButton}" Content="Reset session"
                                 Command="{Binding DataContext.ClearSessionCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                         <Button Style="{StaticResource DangerButton}" Content="Erase all data" Margin="8,0,0,0"
                                 Command="{Binding DataContext.ClearAllCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
@@ -100,10 +142,10 @@
 
                     <Border Style="{StaticResource InnerCard}" Margin="0,16,0,0" Padding="12,10" Background="#14FB7185" BorderBrush="#3AFB7185">
                         <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Foreground="#FCC7CF"
-                                   Text="KeyStrokes only ever stores aggregate counts per key — never the order keys were pressed, so typed text cannot be reconstructed. Nothing is sent over the network."/>
+                                   Text="KeyStrokes only ever stores aggregate counts per key — never the order keys were pressed, so typed text cannot be reconstructed."/>
                     </Border>
                 </StackPanel>
-            </Border>
+            </ctl:CardBorder>
         </Grid>
     </ScrollViewer>
 </UserControl>

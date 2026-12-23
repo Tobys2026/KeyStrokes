@@ -23,7 +23,7 @@ public sealed class BreakdownViewModel : PageViewModel
         }
     }
 
-    public override string Title => "Breakdown";
+    public override string Title => "Keys";
     public override string Subtitle => "Every key, counted and ranked.";
     public override string Glyph => "\uE8FD";
     public override int RefreshEveryTicks => 4; // ~1.25 Hz — the grid changes slowly
@@ -44,7 +44,27 @@ public sealed class BreakdownViewModel : PageViewModel
     public string SearchText
     {
         get => _searchText;
-        set { if (SetProperty(ref _searchText, value)) StatsView.Refresh(); }
+        set
+        {
+            if (!SetProperty(ref _searchText, value)) return;
+            StatsView.Refresh();
+            UpdateEmptyMessage();
+        }
+    }
+
+    private string _emptyMessage = string.Empty;
+    public string EmptyMessage { get => _emptyMessage; set => SetProperty(ref _emptyMessage, value); }
+
+    private void UpdateEmptyMessage()
+        => EmptyMessage = _stats.Count == 0 ? "Nothing counted yet for this range."
+            : StatsView.IsEmpty ? "No keys match your search."
+            : string.Empty;
+
+    /// <summary>The rows currently on screen (scope and search applied), in display order.</summary>
+    public List<KeyStat> GetExportRows()
+    {
+        Refresh();
+        return StatsView.Cast<KeyStat>().ToList();
     }
 
     private long _totalCount;
@@ -90,15 +110,13 @@ public sealed class BreakdownViewModel : PageViewModel
             }
         }
 
-        // Zero-out keys that dropped out of the current scope.
-        foreach (var stat in _byVk.Values)
+        // Drop keys that are not part of the current scope.
+        foreach (int vk in _byVk.Keys.Where(k => !counts.ContainsKey(k)).ToList())
         {
-            if (!counts.ContainsKey(stat.VkCode) && stat.Count != 0)
-            {
-                stat.Count = 0;
-                stat.Percentage = 0;
-                stat.BarFraction = 0;
-            }
+            _stats.Remove(_byVk[vk]);
+            _byVk.Remove(vk);
         }
+
+        UpdateEmptyMessage();
     }
 }

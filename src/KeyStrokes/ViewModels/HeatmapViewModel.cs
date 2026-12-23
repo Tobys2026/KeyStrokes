@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Media;
 using KeyStrokes.Helpers;
 using KeyStrokes.Models;
 using KeyStrokes.Services;
@@ -27,29 +28,32 @@ public sealed class HeatmapViewModel : PageViewModel
     private long _scrollCount;
     public long ScrollCount { get => _scrollCount; set => SetProperty(ref _scrollCount, value); }
 
-    private System.Windows.Media.Brush _leftClickFill = System.Windows.Media.Brushes.Transparent;
-    public System.Windows.Media.Brush LeftClickFill { get => _leftClickFill; set => SetProperty(ref _leftClickFill, value); }
+    private Brush _leftClickFill = Brushes.Transparent;
+    public Brush LeftClickFill { get => _leftClickFill; set => SetProperty(ref _leftClickFill, value); }
 
-    private System.Windows.Media.Brush _rightClickFill = System.Windows.Media.Brushes.Transparent;
-    public System.Windows.Media.Brush RightClickFill { get => _rightClickFill; set => SetProperty(ref _rightClickFill, value); }
+    private Brush _rightClickFill = Brushes.Transparent;
+    public Brush RightClickFill { get => _rightClickFill; set => SetProperty(ref _rightClickFill, value); }
 
-    private System.Windows.Media.Brush _middleClickFill = System.Windows.Media.Brushes.Transparent;
-    public System.Windows.Media.Brush MiddleClickFill { get => _middleClickFill; set => SetProperty(ref _middleClickFill, value); }
+    private Brush _middleClickFill = Brushes.Transparent;
+    public Brush MiddleClickFill { get => _middleClickFill; set => SetProperty(ref _middleClickFill, value); }
 
-    private System.Windows.Media.Brush _x1ClickFill = System.Windows.Media.Brushes.Transparent;
-    public System.Windows.Media.Brush X1ClickFill { get => _x1ClickFill; set => SetProperty(ref _x1ClickFill, value); }
+    private Brush _x1ClickFill = Brushes.Transparent;
+    public Brush X1ClickFill { get => _x1ClickFill; set => SetProperty(ref _x1ClickFill, value); }
 
-    private System.Windows.Media.Brush _x2ClickFill = System.Windows.Media.Brushes.Transparent;
-    public System.Windows.Media.Brush X2ClickFill { get => _x2ClickFill; set => SetProperty(ref _x2ClickFill, value); }
+    private Brush _x2ClickFill = Brushes.Transparent;
+    public Brush X2ClickFill { get => _x2ClickFill; set => SetProperty(ref _x2ClickFill, value); }
 
-    private System.Windows.Media.Brush _scrollFill = System.Windows.Media.Brushes.Transparent;
-    public System.Windows.Media.Brush ScrollFill { get => _scrollFill; set => SetProperty(ref _scrollFill, value); }
+    private Brush _scrollFill = Brushes.Transparent;
+    public Brush ScrollFill { get => _scrollFill; set => SetProperty(ref _scrollFill, value); }
 
-    private double _mouseDistance;
-    public double MouseDistance { get => _mouseDistance; set => SetProperty(ref _mouseDistance, value); }
+    private string _mouseTravel = string.Empty;
+    public string MouseTravel { get => _mouseTravel; set => SetProperty(ref _mouseTravel, value); }
 
-    private double _scrollDistance;
-    public double ScrollDistance { get => _scrollDistance; set => SetProperty(ref _scrollDistance, value); }
+    private string _mouseTravelTip = string.Empty;
+    public string MouseTravelTip { get => _mouseTravelTip; set => SetProperty(ref _mouseTravelTip, value); }
+
+    private string _scrollText = string.Empty;
+    public string ScrollText { get => _scrollText; set => SetProperty(ref _scrollText, value); }
 
     public HeatmapViewModel(TrackingService tracking) : base(tracking)
     {
@@ -91,65 +95,65 @@ public sealed class HeatmapViewModel : PageViewModel
     private long _hottestCount;
     public long HottestCount { get => _hottestCount; set => SetProperty(ref _hottestCount, value); }
 
-    private long _totalCount;
-    public long TotalCount { get => _totalCount; set => SetProperty(ref _totalCount, value); }
+    private bool _hasNoData = true;
+    public bool HasNoData { get => _hasNoData; set => SetProperty(ref _hasNoData, value); }
 
     public override void Refresh()
     {
         var counts = Tracking.GetCounts(SelectedScope);
+        long Count(int vk) => counts.TryGetValue(vk, out var n) ? n : 0;
 
-        long max = 0, total = 0;
+        // Keyboard and mouse have separate scales: clicks outnumber any single key
+        // many times over and would otherwise leave the whole keyboard cold.
+        long keyMax = 0;
         int hottestVk = -1;
         foreach (var kv in counts)
         {
-            // Do not treat custom virtual/pseudo keys like scroll/movement as hottest key if unwanted, but mouse clicks (0x01, 0x02, etc.) can be counted.
-            // Let's filter out pseudo keys >= 0x100 from being the 'hottest key' on the keyboard heatmap
-            if (kv.Key < 0x100)
+            if (InputCodes.IsKeyboard(kv.Key) && kv.Value > keyMax)
             {
-                total += kv.Value;
-                if (kv.Value > max) { max = kv.Value; hottestVk = kv.Key; }
+                keyMax = kv.Value;
+                hottestVk = kv.Key;
             }
         }
-        TotalCount = total;
         HottestKey = hottestVk >= 0 ? KeyMapper.FriendlyName(hottestVk) : "—";
-        HottestCount = max;
+        HottestCount = keyMax;
 
-        // Use a mild gamma so mid-frequency keys still read as warm.
-        foreach (var kv in _byVk)
+        foreach (var (vk, key) in _byVk)
         {
-            long c = counts.TryGetValue(kv.Key, out var v) ? v : 0;
-            double norm = max > 0 ? (double)c / max : 0;
-            double intensity = Math.Pow(norm, 0.55);
-
-            var key = kv.Value;
-            key.Count = c;
-            key.Intensity = intensity;
-            key.Fill = ColorUtil.HeatBrush(c > 0 ? intensity : 0);
+            long n = Count(vk);
+            key.Count = n;
+            key.Intensity = Intensity(n, keyMax);
+            key.Fill = ColorUtil.HeatBrush(key.Intensity);
         }
 
-        // Mouse clicks and scroll heat highlights
-        long leftCount = counts.TryGetValue(0x01, out var lc) ? lc : 0;
-        long rightCount = counts.TryGetValue(0x02, out var rc) ? rc : 0;
-        long middleCount = counts.TryGetValue(0x04, out var mc) ? mc : 0;
-        long x1Count = counts.TryGetValue(0x05, out var xc1) ? xc1 : 0;
-        long x2Count = counts.TryGetValue(0x06, out var xc2) ? xc2 : 0;
-        long scrollCount = (counts.TryGetValue(0x101, out var s1) ? s1 : 0) + (counts.TryGetValue(0x102, out var s2) ? s2 : 0);
+        LeftClickCount = Count(0x01);
+        RightClickCount = Count(0x02);
+        MiddleClickCount = Count(0x04);
+        X1ClickCount = Count(0x05);
+        X2ClickCount = Count(0x06);
+        ScrollCount = Count(0x101) + Count(0x102) + Count(0x103) + Count(0x104);
 
-        LeftClickCount = leftCount;
-        RightClickCount = rightCount;
-        MiddleClickCount = middleCount;
-        X1ClickCount = x1Count;
-        X2ClickCount = x2Count;
-        ScrollCount = scrollCount;
+        long mouseMax = new[]
+        {
+            LeftClickCount, RightClickCount, MiddleClickCount, X1ClickCount, X2ClickCount, ScrollCount,
+        }.Max();
 
-        LeftClickFill = ColorUtil.HeatBrush(max > 0 && leftCount > 0 ? Math.Pow((double)leftCount / max, 0.55) : 0);
-        RightClickFill = ColorUtil.HeatBrush(max > 0 && rightCount > 0 ? Math.Pow((double)rightCount / max, 0.55) : 0);
-        MiddleClickFill = ColorUtil.HeatBrush(max > 0 && middleCount > 0 ? Math.Pow((double)middleCount / max, 0.55) : 0);
-        X1ClickFill = ColorUtil.HeatBrush(max > 0 && x1Count > 0 ? Math.Pow((double)x1Count / max, 0.55) : 0);
-        X2ClickFill = ColorUtil.HeatBrush(max > 0 && x2Count > 0 ? Math.Pow((double)x2Count / max, 0.55) : 0);
-        ScrollFill = ColorUtil.HeatBrush(max > 0 && scrollCount > 0 ? Math.Pow((double)scrollCount / max, 0.55) : 0);
+        LeftClickFill = ColorUtil.HeatBrush(Intensity(LeftClickCount, mouseMax));
+        RightClickFill = ColorUtil.HeatBrush(Intensity(RightClickCount, mouseMax));
+        MiddleClickFill = ColorUtil.HeatBrush(Intensity(MiddleClickCount, mouseMax));
+        X1ClickFill = ColorUtil.HeatBrush(Intensity(X1ClickCount, mouseMax));
+        X2ClickFill = ColorUtil.HeatBrush(Intensity(X2ClickCount, mouseMax));
+        ScrollFill = ColorUtil.HeatBrush(Intensity(ScrollCount, mouseMax));
 
-        MouseDistance = Tracking.GetMouseDistance(SelectedScope);
-        ScrollDistance = Tracking.GetScrollDistance(SelectedScope);
+        double travel = Tracking.GetMouseDistance(SelectedScope);
+        MouseTravel = DistanceText.Travel(travel);
+        MouseTravelTip = DistanceText.TravelExplanation(travel);
+        ScrollText = DistanceText.Scroll(Tracking.GetScrollDistance(SelectedScope));
+
+        HasNoData = keyMax == 0 && mouseMax == 0;
     }
+
+    // A mild gamma so mid-frequency keys still read as warm.
+    private static double Intensity(long count, long max)
+        => count > 0 && max > 0 ? Math.Pow((double)count / max, 0.55) : 0;
 }

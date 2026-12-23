@@ -37,6 +37,8 @@ public static class ExportService
             exportedUtc = DateTime.UtcNow,
             installedUtc = data.InstalledUtc,
             lifetimeTotal = data.LifetimeTotal,
+            lifetimeMouseDistancePx = data.LifetimeMouseDistance,
+            lifetimeScrollDistance = data.LifetimeScrollDistance,
             lifetimeByKey = data.LifetimeKeyCounts
                 .OrderByDescending(kv => kv.Value)
                 .Select(kv => new
@@ -46,20 +48,26 @@ public static class ExportService
                     category = KeyMapper.Category(kv.Key).ToString(),
                     count = kv.Value,
                 }),
-            daily = data.DailyKeyCounts
-                .OrderBy(kv => kv.Key)
-                .Select(kv => new
+            daily = data.DailyKeyCounts.Keys
+                .Union(data.DailyMouseDistance.Keys)
+                .Union(data.DailyScrollDistance.Keys)
+                .OrderBy(day => day, StringComparer.Ordinal)
+                .Select(day => (Day: day, Counts: data.DailyKeyCounts.GetValueOrDefault(day) ?? new()))
+                .Select(d => new
                 {
-                    date = kv.Key,
-                    total = kv.Value.Values.Sum(),
-                    byKey = kv.Value
+                    date = d.Day,
+                    total = InputCodes.SumKeyboard(d.Counts),
+                    mouseDistancePx = data.DailyMouseDistance.GetValueOrDefault(d.Day),
+                    scrollDistance = data.DailyScrollDistance.GetValueOrDefault(d.Day),
+                    byKey = d.Counts
                         .OrderByDescending(k => k.Value)
                         .Select(k => new { key = KeyMapper.FriendlyName(k.Key), count = k.Value }),
                 }),
         };
 
         var json = JsonSerializer.Serialize(export, new JsonSerializerOptions { WriteIndented = true });
-        await File.WriteAllTextAsync(path, json, new UTF8Encoding(true));
+        // No BOM: strict JSON parsers reject it.
+        await File.WriteAllTextAsync(path, json, new UTF8Encoding(false));
     }
 
     private static string Csv(string value)
